@@ -1,0 +1,147 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             Int              @id @default(autoincrement())
+  name           String           @db.VarChar(191)
+  email          String?          @unique @db.VarChar(191)
+  profilePicture String?          @db.VarChar(512)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  stravaAccount   StravaAccount?
+  activities      Activity[]
+  yearlySummaries YearlySummary[]
+  personalRecords PersonalRecord[]
+  syncHistories   SyncHistory[]
+  photoWrappeds   PhotoWrapped[]
+}
+
+model StravaAccount {
+  id                    Int      @id @default(autoincrement())
+  userId                Int      @unique
+  athleteId             BigInt   @unique
+  accessTokenEncrypted  String   @db.Text
+  refreshTokenEncrypted String   @db.Text
+  expiresAt             DateTime
+  scopes                String   @db.VarChar(255)
+  connectedAt           DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([athleteId])
+}
+
+model Activity {
+  id                 Int      @id @default(autoincrement())
+  userId             Int
+  stravaActivityId   BigInt   @unique
+  name               String   @db.VarChar(255)
+  sportType          String   @db.VarChar(64)
+  activityType       String   @db.VarChar(64)
+  distance           Decimal  @db.Decimal(12, 2)
+  movingTime         Int
+  elapsedTime        Int
+  totalElevationGain Decimal  @db.Decimal(10, 2)
+  averageSpeed       Decimal  @db.Decimal(8, 3)
+  maxSpeed           Decimal  @db.Decimal(8, 3)
+  averageHeartrate   Decimal? @db.Decimal(6, 2)
+  maxHeartrate       Decimal? @db.Decimal(6, 2)
+  averageCadence     Decimal? @db.Decimal(6, 2)
+  calories           Decimal? @db.Decimal(8, 2)
+  startDate          DateTime
+  startDateLocal     DateTime
+  timezone           String   @db.VarChar(128)
+  achievementCount   Int      @default(0)
+  kudosCount         Int      @default(0)
+  isPrivate          Boolean  @default(false)
+  rawData            Json?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  personalRecords PersonalRecord[]
+
+  @@index([userId, startDateLocal])
+  @@index([userId, sportType])
+  @@index([userId, distance])
+}
+
+model YearlySummary {
+  id                      Int      @id @default(autoincrement())
+  userId                  Int
+  year                    Int
+  totalActivities         Int      @default(0)
+  totalDistance           Decimal  @db.Decimal(14, 2)
+  totalMovingTime         Int      @default(0)
+  totalElevationGain      Decimal  @db.Decimal(12, 2)
+  totalCalories           Decimal  @default(0) @db.Decimal(12, 2)
+  activeDays              Int      @default(0)
+  averageDistance         Decimal  @db.Decimal(12, 2)
+  longestActivityDistance Decimal  @db.Decimal(12, 2)
+  mostActiveMonth         Int?
+  generatedAt             DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, year])
+  @@index([userId, year])
+}
+
+model PersonalRecord {
+  id           Int      @id @default(autoincrement())
+  userId       Int
+  year         Int
+  category     String   @db.VarChar(64)
+  activityType String   @db.VarChar(64)
+  value        Decimal  @db.Decimal(14, 3)
+  unit         String   @db.VarChar(32)
+  isEstimate   Boolean  @default(false)
+  activityId   Int?
+  achievedAt   DateTime
+  createdAt    DateTime @default(now())
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  activity Activity? @relation(fields: [activityId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, year, category, activityType])
+  @@index([userId, year])
+}
+
+model SyncHistory {
+  id                Int       @id @default(autoincrement())
+  userId            Int
+  status            String    @db.VarChar(32)
+  activitiesFetched Int       @default(0)
+  startedAt         DateTime  @default(now())
+  completedAt       DateTime?
+  errorMessage      String?   @db.Text
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, startedAt])
+}
+
+model PhotoWrapped {
+  id            Int      @id @default(autoincrement())
+  userId        Int
+  year          Int
+  imagePath     String   @db.VarChar(512)
+  layout        String   @default("classic-collage") @db.VarChar(64)
+  customization Json?
+  exportFormat  String   @default("story") @db.VarChar(32)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, year])
+}
